@@ -177,6 +177,27 @@ class Test_Cloudflare_Images extends Unit_Test_Base {
 	}
 
 	/**
+	 * Test: `big_image_size_threshold` callbacks receive all four core arguments.
+	 *
+	 * @covers Cloudflare_Images::get_attachment_image_src()
+	 */
+	public function test_scaled_image_passes_core_filter_arguments() {
+		$original = $this->get_original_image_object( 'scaled' );
+
+		$this->add_cf_image_id_and_hash();
+
+		$callback = function ( $threshold, $imagesize, $file, $attachment_id ) {
+			return $threshold;
+		};
+
+		add_filter( 'big_image_size_threshold', $callback, 10, 4 );
+		$image = $this->cf_images->get_attachment_image_src( array( $original[0] ), self::$attachment_id, null );
+		remove_filter( 'big_image_size_threshold', $callback );
+
+		$this->assertStringEndsWith( '/w=2560', $image[0], 'Should add /w=2560 if image is scaled.' );
+	}
+
+	/**
 	 * Test: No size prefix, no $image[1], => default to /w=9999
 	 *
 	 * @covers Cloudflare_Images::get_attachment_image_src()

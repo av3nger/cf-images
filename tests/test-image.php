@@ -57,6 +57,27 @@ class Test_Image extends Unit_Test_Base {
 	}
 
 	/**
+	 * Test: `big_image_size_threshold` callbacks receive all four core arguments.
+	 *
+	 * @covers Image::generate_url()
+	 */
+	public function test_scaled_image_passes_core_filter_arguments() {
+		$original = $this->get_original_image_object( 'scaled' );
+		$this->add_cf_image_id_and_hash();
+
+		$callback = function ( $threshold, $imagesize, $file, $attachment_id ) {
+			return $threshold;
+		};
+
+		add_filter( 'big_image_size_threshold', $callback, 10, 4 );
+		$image_html = '<img src="' . $original[0] . '" />';
+		$image      = new Image( $image_html, $original[0], '' );
+		remove_filter( 'big_image_size_threshold', $callback );
+
+		$this->assertStringContainsString( '/w=2560', $image->get_processed(), 'Processed image should contain the Cloudflare image.' );
+	}
+
+	/**
 	 * Test: image processing with width and height tags.
 	 */
 	public function test_width_and_height_tags() {

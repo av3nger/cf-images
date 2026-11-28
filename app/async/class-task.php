@@ -158,17 +158,17 @@ abstract class Task {
 				$cookies[] = "$name=" . rawurlencode( is_array( $value ) ? serialize( $value ) : $value );
 			}
 
+			$url = admin_url( 'admin-post.php' );
+
 			$request_args = array(
 				'timeout'   => 0.01,
 				'blocking'  => false,
-				'sslverify' => apply_filters( 'https_local_ssl_verify', true ),
+				'sslverify' => apply_filters( 'https_local_ssl_verify', true, $url ),
 				'body'      => $this->body_data,
 				'headers'   => array(
 					'cookie' => implode( '; ', $cookies ),
 				),
 			);
-
-			$url = admin_url( 'admin-post.php' );
 
 			wp_remote_post( $url, $request_args );
 		}
