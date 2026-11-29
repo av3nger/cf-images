@@ -1,3 +1,9 @@
+= 1.10.4 - 29.11.2026 =
+
+Fixed:
+* Fatal error with plugins that expect all arguments on the `big_image_size_threshold` filter
+* Missing URL argument on the `https_local_ssl_verify` filter
+
 = 1.10.3 - 08.06.2026 =
 
 Fixed:

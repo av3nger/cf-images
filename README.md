@@ -5,8 +5,8 @@ Tags: cdn, cloudflare images, image AI, compress, optimize
 Donate link: https://www.paypal.com/donate/?business=JRR6QPRGTZ46N&no_recurring=0&item_name=Help+support+the+development+of+the+Cloudflare+Images+plugin+for+WordPress&currency_code=AUD
 Requires at least: 5.6
 Requires PHP: 7.0
-Tested up to: 7.0
-Stable tag: 1.10.3
+Tested up to: 7.1
+Stable tag: 1.10.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -95,6 +95,12 @@ If something is still not working for you, please let me know by creating a supp
 3. Quick and easy setup wizard
 
 == Changelog ==
+
+= 1.10.4 - 29.11.2026 =
+
+Fixed:
+* Fatal error with plugins that expect all arguments on the `big_image_size_threshold` filter
+* Missing URL argument on the `https_local_ssl_verify` filter
 
 = 1.10.3 - 08.06.2026 =
 
