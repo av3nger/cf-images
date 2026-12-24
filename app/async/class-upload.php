@@ -14,6 +14,8 @@
 
 namespace CF_Images\App\Async;
 
+use CF_Images\App\Media;
+
 if ( ! defined( 'WPINC' ) ) {
 	die;
 }
@@ -43,6 +45,23 @@ class Upload extends Task {
 	 * @var int
 	 */
 	protected $argument_count = 2;
+
+	/**
+	 * Skip the postback for attachments that will be offloaded by a later request.
+	 *
+	 * @since 1.10.5
+	 *
+	 * @return array|void
+	 */
+	public function launch() {
+		$data = func_get_args();
+
+		if ( isset( $data[1] ) && Media::is_upload_deferred( (int) $data[1] ) ) {
+			return $data[0];
+		}
+
+		return parent::launch( ...$data );
+	}
 
 	/**
 	 * Prepare any data to be passed to the asynchronous postback.

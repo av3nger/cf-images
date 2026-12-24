@@ -33,6 +33,15 @@ class Media {
 	use Traits\Stats;
 
 	/**
+	 * Attachments that must not be offloaded during the current request.
+	 *
+	 * @since 1.10.5
+	 *
+	 * @var array<int, bool>
+	 */
+	private static $deferred_uploads = array();
+
+	/**
 	 * Class constructor.
 	 *
 	 * Init all actions and filters for the admin area of the plugin.
@@ -421,6 +430,65 @@ class Media {
 	}
 
 	/**
+	 * Postpone the automatic upload of an attachment until a later request.
+	 *
+	 * @since 1.10.5
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public static function defer_upload( int $attachment_id ) {
+		self::$deferred_uploads[ $attachment_id ] = true;
+	}
+
+	/**
+	 * Check if the automatic upload of an attachment is postponed.
+	 *
+	 * @since 1.10.5
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 *
+	 * @return bool
+	 */
+	public static function is_upload_deferred( int $attachment_id ): bool {
+		return isset( self::$deferred_uploads[ $attachment_id ] );
+	}
+
+	/**
+	 * Automatically upload to Cloudflare Images, unless the image is already there.
+	 *
+	 * @since 1.10.5
+	 *
+	 * @param mixed  $metadata      An array of attachment meta data.
+	 * @param int    $attachment_id Current attachment ID.
+	 * @param string $action        Image action.
+	 *
+	 * @return array
+	 */
+	public function maybe_upload_image( $metadata, int $attachment_id, string $action = '' ): array {
+		// Add compatibility with Media Replace plugin.
+		if ( 'media_replace_upload' === filter_input( INPUT_GET, 'action' ) ) {
+			$action = 'replace';
+		}
+
+		if ( 'replace' === $action ) {
+			return $this->upload_image( $metadata, $attachment_id, $action );
+		}
+
+		if ( self::is_upload_deferred( $attachment_id ) ) {
+			return $metadata;
+		}
+
+		// This is used with WPML integration.
+		$original_id = apply_filters( 'cf_images_media_post_id', $attachment_id );
+
+		if ( get_post_meta( $original_id, '_cloudflare_image_id', true ) ) {
+			return $metadata;
+		}
+
+		return $this->upload_image( $metadata, $attachment_id, $action );
+	}
+
+	/**
 	 * Upload to Cloudflare images.
 	 *
 	 * @since 1.0.0
@@ -464,6 +532,15 @@ class Media {
 		$image = new Api\Image();
 		$dir   = wp_get_upload_dir();
 		$path  = wp_get_original_image_path( $attachment_id );
+		$file  = get_attached_file( $attachment_id );
+
+		// The original image is not in the saved metadata yet, when the upload runs before the metadata is stored.
+		if ( $path === $file && ! empty( $metadata['original_image'] ) && wp_basename( $metadata['file'] ) === wp_basename( $file ) ) {
+			$original = path_join( dirname( $file ), wp_basename( $metadata['original_image'] ) );
+			if ( file_exists( $original ) ) {
+				$path = $original;
+			}
+		}
 
 		if ( file_exists( $path ) && ( MB_IN_BYTES * 20 ) <= filesize( $path ) ) {
 			$path = get_attached_file( $attachment_id );
