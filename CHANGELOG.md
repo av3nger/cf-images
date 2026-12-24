@@ -1,4 +1,4 @@
-= 1.10.5 - 16.12.2026 =
+= 1.10.5 - 25.12.2026 =
 
 Fixed:
 * Images not offloaded automatically on WordPress 7.2 when async processing is disabled
