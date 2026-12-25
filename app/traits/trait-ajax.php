@@ -28,12 +28,26 @@ trait Ajax {
 	 * @since 1.0.1
 	 * @since 1.2.0 Moved out to this trait from class-core.php
 	 *
-	 * @param bool $no_data Request has no data.
+	 * @param bool   $no_data    Request has no data.
+	 * @param string $capability Capability required to perform the request.
 	 */
-	private function check_ajax_request( bool $no_data = false ) {
+	private function check_ajax_request( bool $no_data = false, string $capability = 'manage_options' ) {
 		check_ajax_referer( 'cf-images-nonce' );
 
-		if ( ! current_user_can( 'upload_files' ) || ( ! $no_data && ! isset( $_POST['data'] ) ) ) {
+		if ( ! current_user_can( $capability ) || ( ! $no_data && ! isset( $_POST['data'] ) ) ) {
+			wp_die();
+		}
+	}
+
+	/**
+	 * Check if the current user is allowed to manage the attachment.
+	 *
+	 * @since 1.10.5
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	private function check_attachment_access( int $attachment_id ) {
+		if ( ! current_user_can( 'edit_post', $attachment_id ) ) {
 			wp_die();
 		}
 	}

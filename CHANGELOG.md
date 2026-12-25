@@ -4,6 +4,8 @@ Fixed:
 * Images not offloaded automatically on WordPress 7.2 when async processing is disabled
 * Images offloaded twice on WordPress 7.1 and above
 * Image sizes still generated on WordPress 7.1 and above with the disable generation option
+* Plugin settings can be changed by users without the required permissions (props Zen)
+* Media library actions can be run on images of other users (props Zen)
 
 = 1.10.4 - 29.11.2026 =
 

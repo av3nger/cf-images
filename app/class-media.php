@@ -178,6 +178,11 @@ class Media {
 			<?php echo esc_html( implode( ' | ', $status ) ); ?>
 			<?php do_action( 'cf_images_media_custom_column', (int) $post_id ); ?>
 		</span>
+		<?php
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+		?>
 		<div class="dropdown is-hoverable">
 			<div class="dropdown-trigger">
 				<a href="#" aria-haspopup="true" aria-controls="dropdown-menu">
@@ -260,9 +265,10 @@ class Media {
 	 * @since 1.0.0
 	 */
 	public function ajax_offload_image() {
-		$this->check_ajax_request();
+		$this->check_ajax_request( false, 'upload_files' );
 
 		$attachment_id = (int) filter_input( INPUT_POST, 'data', FILTER_SANITIZE_NUMBER_INT );
+		$this->check_attachment_access( $attachment_id );
 
 		$metadata = wp_get_attachment_metadata( $attachment_id );
 		if ( false === $metadata ) {
@@ -399,9 +405,10 @@ class Media {
 	 * @since 1.1.2
 	 */
 	public function ajax_skip_image() {
-		$this->check_ajax_request();
+		$this->check_ajax_request( false, 'upload_files' );
 
 		$attachment_id = (int) filter_input( INPUT_POST, 'data', FILTER_SANITIZE_NUMBER_INT );
+		$this->check_attachment_access( $attachment_id );
 
 		update_post_meta( $attachment_id, '_cloudflare_image_skip', true );
 
@@ -644,9 +651,10 @@ class Media {
 	 * @since 1.3.0
 	 */
 	public function ajax_undo_image() {
-		$this->check_ajax_request();
+		$this->check_ajax_request( false, 'upload_files' );
 
 		$attachment_id = (int) filter_input( INPUT_POST, 'data', FILTER_SANITIZE_NUMBER_INT );
+		$this->check_attachment_access( $attachment_id );
 		$this->remove_from_cloudflare( $attachment_id );
 
 		wp_send_json_success( $this->get_response_data( $attachment_id ) );
@@ -660,7 +668,7 @@ class Media {
 	 * @param int|string|null $attachment_id Attachment ID.
 	 */
 	public function ajax_delete_image( $attachment_id = null ) {
-		$this->check_ajax_request();
+		$this->check_ajax_request( false, 'upload_files' );
 
 		if ( empty( $attachment_id ) ) {
 			$attachment_id = (int) filter_input( INPUT_POST, 'data', FILTER_SANITIZE_NUMBER_INT );
@@ -668,6 +676,14 @@ class Media {
 
 		// During bulk "full-remove", a per-image failure must skip the image instead of aborting the whole run.
 		$is_bulk = 'cf_images_bulk_process' === filter_input( INPUT_POST, 'action', FILTER_UNSAFE_RAW );
+
+		if ( ! current_user_can( 'delete_post', $attachment_id ) ) {
+			if ( $is_bulk ) {
+				update_post_meta( $attachment_id, '_cloudflare_image_full_offload_skip', true );
+				return;
+			}
+			wp_die();
+		}
 
 		// This is a backward compat check to make sure we have the original offloaded before removing it.
 		$metadata = wp_get_attachment_metadata( $attachment_id );
@@ -797,7 +813,7 @@ class Media {
 	 * @param int|string|null $attachment_id Attachment ID.
 	 */
 	public function ajax_restore_image( $attachment_id = null ) {
-		$this->check_ajax_request();
+		$this->check_ajax_request( false, 'upload_files' );
 
 		if ( empty( $attachment_id ) ) {
 			$attachment_id = (int) filter_input( INPUT_POST, 'data', FILTER_SANITIZE_NUMBER_INT );
@@ -805,6 +821,13 @@ class Media {
 
 		if ( ! $attachment_id ) {
 			return;
+		}
+
+		if ( ! current_user_can( 'edit_post', $attachment_id ) ) {
+			if ( 'cf_images_bulk_process' === filter_input( INPUT_POST, 'action', FILTER_UNSAFE_RAW ) ) {
+				return;
+			}
+			wp_die();
 		}
 
 		$image = new Api\Image();
@@ -960,11 +983,17 @@ class Media {
 			return $redirect_to;
 		}
 
+		$processed = 0;
 		foreach ( $items as $id ) {
+			if ( ! current_user_can( 'edit_post', $id ) ) {
+				continue;
+			}
+
 			$this->upload_image( wp_get_attachment_metadata( $id ), $id );
+			++$processed;
 		}
 
-		return add_query_arg( 'cf_offload_done', count( $items ), $redirect_to );
+		return add_query_arg( 'cf_offload_done', $processed, $redirect_to );
 	}
 
 	/**
