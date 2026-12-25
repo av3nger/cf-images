@@ -33,6 +33,15 @@ class Media {
 	use Traits\Stats;
 
 	/**
+	 * Attachments that must not be offloaded during the current request.
+	 *
+	 * @since 1.10.5
+	 *
+	 * @var array<int, bool>
+	 */
+	private static $deferred_uploads = array();
+
+	/**
 	 * Class constructor.
 	 *
 	 * Init all actions and filters for the admin area of the plugin.
@@ -169,6 +178,11 @@ class Media {
 			<?php echo esc_html( implode( ' | ', $status ) ); ?>
 			<?php do_action( 'cf_images_media_custom_column', (int) $post_id ); ?>
 		</span>
+		<?php
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+		?>
 		<div class="dropdown is-hoverable">
 			<div class="dropdown-trigger">
 				<a href="#" aria-haspopup="true" aria-controls="dropdown-menu">
@@ -251,9 +265,10 @@ class Media {
 	 * @since 1.0.0
 	 */
 	public function ajax_offload_image() {
-		$this->check_ajax_request();
+		$this->check_ajax_request( false, 'upload_files' );
 
 		$attachment_id = (int) filter_input( INPUT_POST, 'data', FILTER_SANITIZE_NUMBER_INT );
+		$this->check_attachment_access( $attachment_id );
 
 		$metadata = wp_get_attachment_metadata( $attachment_id );
 		if ( false === $metadata ) {
@@ -390,9 +405,10 @@ class Media {
 	 * @since 1.1.2
 	 */
 	public function ajax_skip_image() {
-		$this->check_ajax_request();
+		$this->check_ajax_request( false, 'upload_files' );
 
 		$attachment_id = (int) filter_input( INPUT_POST, 'data', FILTER_SANITIZE_NUMBER_INT );
+		$this->check_attachment_access( $attachment_id );
 
 		update_post_meta( $attachment_id, '_cloudflare_image_skip', true );
 
@@ -418,6 +434,65 @@ class Media {
 		$this->upload_image( $data, $attachment_id, 'replace' );
 
 		return $data;
+	}
+
+	/**
+	 * Postpone the automatic upload of an attachment until a later request.
+	 *
+	 * @since 1.10.5
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public static function defer_upload( int $attachment_id ) {
+		self::$deferred_uploads[ $attachment_id ] = true;
+	}
+
+	/**
+	 * Check if the automatic upload of an attachment is postponed.
+	 *
+	 * @since 1.10.5
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 *
+	 * @return bool
+	 */
+	public static function is_upload_deferred( int $attachment_id ): bool {
+		return isset( self::$deferred_uploads[ $attachment_id ] );
+	}
+
+	/**
+	 * Automatically upload to Cloudflare Images, unless the image is already there.
+	 *
+	 * @since 1.10.5
+	 *
+	 * @param mixed  $metadata      An array of attachment meta data.
+	 * @param int    $attachment_id Current attachment ID.
+	 * @param string $action        Image action.
+	 *
+	 * @return array
+	 */
+	public function maybe_upload_image( $metadata, int $attachment_id, string $action = '' ): array {
+		// Add compatibility with Media Replace plugin.
+		if ( 'media_replace_upload' === filter_input( INPUT_GET, 'action' ) ) {
+			$action = 'replace';
+		}
+
+		if ( 'replace' === $action ) {
+			return $this->upload_image( $metadata, $attachment_id, $action );
+		}
+
+		if ( self::is_upload_deferred( $attachment_id ) ) {
+			return $metadata;
+		}
+
+		// This is used with WPML integration.
+		$original_id = apply_filters( 'cf_images_media_post_id', $attachment_id );
+
+		if ( get_post_meta( $original_id, '_cloudflare_image_id', true ) ) {
+			return $metadata;
+		}
+
+		return $this->upload_image( $metadata, $attachment_id, $action );
 	}
 
 	/**
@@ -464,6 +539,15 @@ class Media {
 		$image = new Api\Image();
 		$dir   = wp_get_upload_dir();
 		$path  = wp_get_original_image_path( $attachment_id );
+		$file  = get_attached_file( $attachment_id );
+
+		// The original image is not in the saved metadata yet, when the upload runs before the metadata is stored.
+		if ( $path === $file && ! empty( $metadata['original_image'] ) && wp_basename( $metadata['file'] ) === wp_basename( $file ) ) {
+			$original = path_join( dirname( $file ), wp_basename( $metadata['original_image'] ) );
+			if ( file_exists( $original ) ) {
+				$path = $original;
+			}
+		}
 
 		if ( file_exists( $path ) && ( MB_IN_BYTES * 20 ) <= filesize( $path ) ) {
 			$path = get_attached_file( $attachment_id );
@@ -567,9 +651,10 @@ class Media {
 	 * @since 1.3.0
 	 */
 	public function ajax_undo_image() {
-		$this->check_ajax_request();
+		$this->check_ajax_request( false, 'upload_files' );
 
 		$attachment_id = (int) filter_input( INPUT_POST, 'data', FILTER_SANITIZE_NUMBER_INT );
+		$this->check_attachment_access( $attachment_id );
 		$this->remove_from_cloudflare( $attachment_id );
 
 		wp_send_json_success( $this->get_response_data( $attachment_id ) );
@@ -583,7 +668,7 @@ class Media {
 	 * @param int|string|null $attachment_id Attachment ID.
 	 */
 	public function ajax_delete_image( $attachment_id = null ) {
-		$this->check_ajax_request();
+		$this->check_ajax_request( false, 'upload_files' );
 
 		if ( empty( $attachment_id ) ) {
 			$attachment_id = (int) filter_input( INPUT_POST, 'data', FILTER_SANITIZE_NUMBER_INT );
@@ -591,6 +676,14 @@ class Media {
 
 		// During bulk "full-remove", a per-image failure must skip the image instead of aborting the whole run.
 		$is_bulk = 'cf_images_bulk_process' === filter_input( INPUT_POST, 'action', FILTER_UNSAFE_RAW );
+
+		if ( ! current_user_can( 'delete_post', $attachment_id ) ) {
+			if ( $is_bulk ) {
+				update_post_meta( $attachment_id, '_cloudflare_image_full_offload_skip', true );
+				return;
+			}
+			wp_die();
+		}
 
 		// This is a backward compat check to make sure we have the original offloaded before removing it.
 		$metadata = wp_get_attachment_metadata( $attachment_id );
@@ -720,7 +813,7 @@ class Media {
 	 * @param int|string|null $attachment_id Attachment ID.
 	 */
 	public function ajax_restore_image( $attachment_id = null ) {
-		$this->check_ajax_request();
+		$this->check_ajax_request( false, 'upload_files' );
 
 		if ( empty( $attachment_id ) ) {
 			$attachment_id = (int) filter_input( INPUT_POST, 'data', FILTER_SANITIZE_NUMBER_INT );
@@ -728,6 +821,13 @@ class Media {
 
 		if ( ! $attachment_id ) {
 			return;
+		}
+
+		if ( ! current_user_can( 'edit_post', $attachment_id ) ) {
+			if ( 'cf_images_bulk_process' === filter_input( INPUT_POST, 'action', FILTER_UNSAFE_RAW ) ) {
+				return;
+			}
+			wp_die();
 		}
 
 		$image = new Api\Image();
@@ -883,11 +983,17 @@ class Media {
 			return $redirect_to;
 		}
 
+		$processed = 0;
 		foreach ( $items as $id ) {
+			if ( ! current_user_can( 'edit_post', $id ) ) {
+				continue;
+			}
+
 			$this->upload_image( wp_get_attachment_metadata( $id ), $id );
+			++$processed;
 		}
 
-		return add_query_arg( 'cf_offload_done', count( $items ), $redirect_to );
+		return add_query_arg( 'cf_offload_done', $processed, $redirect_to );
 	}
 
 	/**

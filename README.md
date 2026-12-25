@@ -5,8 +5,8 @@ Tags: cdn, cloudflare images, image AI, compress, optimize
 Donate link: https://www.paypal.com/donate/?business=JRR6QPRGTZ46N&no_recurring=0&item_name=Help+support+the+development+of+the+Cloudflare+Images+plugin+for+WordPress&currency_code=AUD
 Requires at least: 5.6
 Requires PHP: 7.0
-Tested up to: 7.1
-Stable tag: 1.10.4
+Tested up to: 7.2
+Stable tag: 1.10.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -95,6 +95,15 @@ If something is still not working for you, please let me know by creating a supp
 3. Quick and easy setup wizard
 
 == Changelog ==
+
+= 1.10.5 - 25.12.2026 =
+
+Fixed:
+* Images not offloaded automatically on WordPress 7.2 when async processing is disabled
+* Images offloaded twice on WordPress 7.1 and above
+* Image sizes still generated on WordPress 7.1 and above with the disable generation option
+* Plugin settings can be changed by users without the required permissions (props Zen)
+* Media library actions can be run on images of other users (props Zen)
 
 = 1.10.4 - 29.11.2026 =
 

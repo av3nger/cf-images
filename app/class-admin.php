@@ -134,7 +134,7 @@ class Admin {
 			'fuzion'         => $this->is_fuzion_api_connected(),
 			'stats'          => $this->get_stats(),
 			'cdnEnabled'     => (bool) get_option( 'cf-images-cdn-enabled', false ),
-			'isNetworkAdmin' => is_multisite() && is_main_site(),
+			'isNetworkAdmin' => is_multisite() && is_main_site() && current_user_can( 'manage_network_options' ),
 			'browserTTL'     => get_site_option( 'cf-images-browser-ttl', 172800 ),
 			'hideEluxo'      => (bool) get_site_option( 'cf-images-hide-eluxo' ),
 		);

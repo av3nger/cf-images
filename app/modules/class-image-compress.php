@@ -214,9 +214,10 @@ class Image_Compress extends Module {
 	 * @since 1.5.0
 	 */
 	public function ajax_compress() {
-		$this->check_ajax_request();
+		$this->check_ajax_request( false, 'upload_files' );
 
 		$attachment_id = (int) filter_input( INPUT_POST, 'data', FILTER_SANITIZE_NUMBER_INT );
+		$this->check_attachment_access( $attachment_id );
 
 		if ( ! $attachment_id ) {
 			wp_send_json_error( __( 'Attachment ID not defined.', 'cf-images' ) );

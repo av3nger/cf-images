@@ -72,10 +72,6 @@ class Settings {
 	public function ajax_do_setup() {
 		$this->check_ajax_request();
 
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die();
-		}
-
 		$form = filter_input( INPUT_POST, 'data', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
 
 		if ( ! isset( $form['account-id'] ) || ! isset( $form['api-key'] ) ) {
@@ -175,10 +171,6 @@ class Settings {
 	public function ajax_disconnect() {
 		$this->check_ajax_request( true );
 
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die();
-		}
-
 		delete_site_option( 'cf-images-hash' );
 		delete_site_option( 'cf-images-account-id' );
 		delete_site_option( 'cf-images-api-token' );
@@ -199,6 +191,8 @@ class Settings {
 	 * @since 1.3.0
 	 */
 	public function ajax_hide_sidebar() {
+		$this->check_ajax_request( true );
+
 		update_site_option( 'cf-images-hide-sidebar', true );
 	}
 
@@ -208,6 +202,8 @@ class Settings {
 	 * @since 1.10.0
 	 */
 	public function ajax_hide_eluxo() {
+		$this->check_ajax_request( true );
+
 		update_site_option( 'cf-images-hide-eluxo', true );
 	}
 

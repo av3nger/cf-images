@@ -56,7 +56,7 @@ class Multisite extends Module {
 	 * @param array $data     Passed in data from the app.
 	 */
 	public function on_settings_update( array $settings, array $data ) {
-		if ( ! is_multisite() || ! is_main_site() ) {
+		if ( ! is_multisite() || ! is_main_site() || ! current_user_can( 'manage_network_options' ) ) {
 			return;
 		}
 
